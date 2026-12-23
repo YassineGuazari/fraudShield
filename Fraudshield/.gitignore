@@ -1,0 +1,9 @@
+.venv/
+node_modules/
+.env
+__pycache__/
+*.pyc
+*.joblib
+*.db
+dist/
+machine_learning/dataset/*.csv
