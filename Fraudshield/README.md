@@ -1,120 +1,109 @@
-# FraudShield — Plateforme Intelligente de Détection des Transactions Frauduleuses
+# FraudShield — Documentation technique
 
-Application Full-Stack complète : **React.js + Vite**, **FastAPI**, **MySQL 8 / SQLAlchemy**, **JWT + bcrypt**, et **Scikit-learn (Random Forest)**.
+FraudShield est une application web pédagogique de détection et de suivi des transactions bancaires potentiellement frauduleuses.
 
----
+## Architecture
 
-## Architecture du projet
+- **Frontend :** React, Vite, Axios et Recharts.
+- **Backend :** FastAPI, SQLAlchemy et API REST.
+- **Base de données :** MySQL 8 avec schéma SQL ; une configuration SQLite de repli est également prévue dans le backend.
+- **Sécurité :** authentification JWT, mots de passe hachés avec bcrypt et rôles administrateur / analyste.
+- **Machine Learning :** pipeline d'entraînement Random Forest avec Scikit-learn et imbalanced-learn.
+- **Déploiement :** Docker Compose (MySQL, backend et frontend).
 
-```
-FraudShield/
+## Organisation des dossiers
+
+```text
+Fraudshield/
 ├── backend/
-│   ├── app/
-│   │   ├── main.py          # API REST FastAPI, middleware sécurité & rate limiting
-│   │   ├── config.py        # Variables d'environnement
-│   │   ├── database.py      # Connexion SQLAlchemy (MySQL / SQLite fallback)
-│   │   ├── models.py        # ORM : users, transactions, predictions, alerts, audit_logs, model_versions
-│   │   ├── security.py      # JWT HS256, hashage bcrypt, RBAC Admin/Analyst, audit
-│   │   ├── bootstrap.py     # Compte admin initial & synchronisation des versions ML
-│   │   ├── service.py       # Moteur de scoring Random Forest / mode démo
-│   │   └── reports.py       # Synthèses périodiques et exports CSV, Excel (.xlsx), PDF
-│   ├── tests/               # Tests unitaires, API, RBAC, exports et pipeline ML
-│   ├── schema.sql           # DDL MySQL 8 complet (PK, FK, index)
-│   ├── requirements.txt
-│   └── Dockerfile
-├── frontend/
-│   ├── src/
-│   │   ├── api.js           # Client Axios avec intercepteur JWT et téléchargements sécurisés
-│   │   ├── App.jsx          # Shell principal, authentification, thème clair/sombre
-│   │   ├── style.css
-│   │   └── components/      # Dashboard, Détection 30 vars, Transactions, Alertes, Import CSV, ML, Rapports, Admin
-│   ├── nginx.conf
-│   ├── Dockerfile
-│   └── package.json
-├── machine_learning/
-│   ├── train.py             # EDA, nettoyage, RandomOverSampler, RandomForest + RandomizedSearchCV
+│   ├── app/             # API, configuration, sécurité, modèles et services
+│   ├── tests/           # Tests backend et pipeline ML
+│   ├── schema.sql       # Schéma MySQL
 │   └── requirements.txt
-├── docker-compose.yml       # Orchestration MySQL 8 + Backend + Frontend Nginx
+├── frontend/
+│   ├── src/             # Application React et composants
+│   ├── package.json
+│   └── Dockerfile
+├── machine_learning/
+│   ├── train.py
+│   └── requirements.txt
+├── docker-compose.yml
 └── .env.example
 ```
 
----
+## Démarrage avec Docker
 
-## Compte Administrateur Initial
+Depuis ce dossier :
 
-Au premier démarrage du backend, un compte administrateur sécurisé est créé automatiquement (modifiable via `.env`) :
-- **Email** : `admin@fraudshield.local` (variable `ADMIN_EMAIL`)
-- **Mot de passe** : `FraudShield!Admin2026` (variable `ADMIN_PASSWORD`)
-
-> Pensez à modifier `ADMIN_PASSWORD` et `JWT_SECRET_KEY` dans `.env` avant tout déploiement en production.
-
----
-
-## 1. Exécution rapide avec Docker Compose (MySQL 8 inclus)
+1. Copiez `.env.example` vers `.env`.
+2. Remplacez les mots de passe et `JWT_SECRET_KEY` par des valeurs robustes et personnelles.
+3. Lancez :
 
 ```bash
-cp .env.example .env
-docker compose up --build
+docker compose up --build -d
+docker compose ps
 ```
+
 - Frontend : http://localhost:5173
-- Backend API / Swagger : http://localhost:8000/docs
-- MySQL 8 : `localhost:3306` (base `fraudshield` initialisée avec `backend/schema.sql`)
+- API : http://localhost:8000
+- Swagger : http://localhost:8000/docs
 
----
+Pour arrêter :
 
-## 2. Exécution locale (Développement)
-
-### Backend
 ```bash
-cd backend
-python -m venv .venv
-# Windows PowerShell :
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-# Optionnel : copier .env.example vers .env et renseigner DATABASE_URL MySQL
-uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload
+docker compose down
 ```
 
-### Frontend
-```bash
-cd frontend
-npm install
-npm run dev
-```
-Interface accessible sur http://localhost:5173.
+## Dataset et entraînement ML
 
----
+Le dataset attendu est **Credit Card Fraud Detection** (Kaggle) :
 
-## 3. Entraînement du modèle Machine Learning réel (Kaggle)
+https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud
 
-1. Téléchargez `creditcard.csv` depuis Kaggle :
-   https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud
-2. Placez le fichier dans `machine_learning/dataset/creditcard.csv`.
-3. Exécutez :
+Téléchargez `creditcard.csv` et placez-le dans `machine_learning/dataset/creditcard.csv`. Le dataset n'est pas commité dans Git.
+
+Puis :
+
 ```bash
 cd machine_learning
 pip install -r requirements.txt
 python train.py
 ```
-Le script réalise l'EDA, le nettoyage (doublons/NaN), le rééquilibrage (`RandomOverSampler`), la recherche d'hyperparamètres (`RandomizedSearchCV` sur PR-AUC), l'évaluation complète (Accuracy, Precision, Recall, F1, Confusion Matrix, ROC-AUC, PR-AUC) et sauvegarde :
-- `backend/app/fraud_model.joblib`
-- `backend/app/model_metrics.json`
 
-Redémarrez ensuite le backend : le modèle Random Forest est chargé automatiquement et les métriques réelles apparaissent dans la page **Modèle ML**. En mode ML actif, les 30 variables (`Time`, `V1`…`V28`, `Amount`) sont strictement exigées sans recours à une heuristique.
+Le pipeline génère `backend/app/fraud_model.joblib` et `backend/app/model_metrics.json`. Redémarrez le backend après l'entraînement.
 
----
+### État du modèle
 
-## 4. Exécution des tests
+Le code contient le pipeline Random Forest, mais aucun modèle entraîné n'est fourni dans le dépôt. Tant que l'entraînement n'a pas été exécuté et que les artefacts n'ont pas été générés, l'application fonctionne en **mode démo basé sur des règles**. Les scores de démonstration ne constituent pas des métriques ni des probabilités validées par un modèle ML.
 
-### Backend (pytest : API, RBAC, exports, pipeline ML)
+## Tests
+
+Backend :
+
 ```bash
 cd backend
-.venv\Scripts\python.exe -m pytest -v
+python -m pytest -v
 ```
 
-### Frontend (Vitest + React Testing Library)
+Frontend :
+
 ```bash
 cd frontend
+npm install
 npm test
 npm run build
 ```
+
+## Configuration et sécurité
+
+Les valeurs de `.env.example` et les valeurs de repli de Docker Compose sont uniquement destinées au développement local. Définissez explicitement vos propres valeurs dans `.env`, notamment :
+
+- `MYSQL_ROOT_PASSWORD`
+- `MYSQL_PASSWORD`
+- `JWT_SECRET_KEY`
+- `ADMIN_EMAIL`
+- `ADMIN_PASSWORD`
+
+Le compte administrateur initial est créé à partir de `ADMIN_EMAIL` et `ADMIN_PASSWORD` lors de l'initialisation de la base. Si un compte admin existe déjà dans la base persistante, modifier ces variables ne réinitialise pas automatiquement son mot de passe. Ne publiez jamais votre fichier `.env`.
+
+Ce projet est un prototype académique et ne doit pas être utilisé pour prendre des décisions financières réelles.
